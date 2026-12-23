@@ -4,7 +4,6 @@ module;
 #include <cmath>
 #include <cstddef>
 #include <initializer_list>
-#include <iostream>
 #include <limits>
 #include <optional>
 #include <print>
@@ -16,21 +15,19 @@ module;
 
 export module jagged_array_matrix;
 
+import imatrix;
 import jagged_array;
 import floating_point_comparing;
 
 namespace matrices {
 
 export template <typename T>
-struct DecompositionResult;
-
-export template <typename T>
-class JaggedArrayMatrix final {
+class JaggedArrayMatrix final : public IMatrix<T> {
 public:
   explicit JaggedArrayMatrix(std::size_t rows, std::size_t cols, T val = T{}) :
     array_(rows, cols, val) {}
 
-  JaggedArrayMatrix(std::initializer_list<std::initializer_list<T>> values) :
+  explicit JaggedArrayMatrix(std::initializer_list<std::initializer_list<T>> values) :
     array_(values) {}
 
   static JaggedArrayMatrix eye(std::size_t n) {
@@ -41,83 +38,8 @@ public:
     return result;
   }
 
-  T& operator[](std::size_t i, std::size_t j) { return array_[i, j]; }
-  const T& operator[](std::size_t i, std::size_t j) const { return array_[i, j]; }
-
-  JaggedArrayMatrix& operator+=(const JaggedArrayMatrix& rhs) & {
-    if (!are_same_shaped(rhs)) {
-      throw std::invalid_argument("matrices must be same shaped");
-    }
-
-    auto rows = array_.rows();
-    auto cols = array_.cols();
-    for (std::size_t i : std::views::iota(0uz, rows)) {
-      for (std::size_t j : std::views::iota(0uz, cols)) {
-        (*this)[i, j] += rhs[i, j];
-      }
-    }
-
-    return *this;
-  }
-
-  JaggedArrayMatrix& operator-=(const JaggedArrayMatrix& rhs) & {
-    if (!are_same_shaped(rhs)) {
-      throw std::invalid_argument("matrices must be same shaped");
-    }
-
-    auto rows = array_.rows();
-    auto cols = array_.cols();
-    for (std::size_t i : std::views::iota(0uz, rows)) {
-      for (std::size_t j : std::views::iota(0uz, cols)) {
-        (*this)[i, j] -= rhs[i, j];
-      }
-    }
-
-    return *this;
-  }
-
-  JaggedArrayMatrix& operator*=(const T& rhs) & {
-    auto rows = array_.rows();
-    auto cols = array_.cols();
-    for (std::size_t i : std::views::iota(0uz, rows)) {
-      for (std::size_t j : std::views::iota(0uz, cols)) {
-        (*this)[i, j] *= rhs;
-      }
-    }
-
-    return *this;
-  }
-
-  friend bool operator==(const JaggedArrayMatrix& lhs, const JaggedArrayMatrix& rhs) {
-    if (&lhs == &rhs) {
-      return true;
-    }
-
-    if (!lhs.are_same_shaped(rhs)) {
-      return false;
-    }
-
-    auto rows = lhs.rows();
-    auto cols = lhs.cols();
-
-    for (std::size_t i : std::views::iota(0uz, rows)) {
-      for (std::size_t j : std::views::iota(0uz, cols)) {
-        if constexpr (std::is_floating_point_v<T>) {
-          if (!cmp::are_equal(lhs[i, j], rhs[i, j],
-                              std::numeric_limits<T>::epsilon() *
-                              std::max(std::abs(lhs[i, j]), std::abs(rhs[i, j])))) {
-            return false;
-          }
-        } else {
-          if (lhs[i, j] != rhs[i, j]) {
-            return false;
-          }
-        }
-      }
-    }
-
-    return true;
-  }
+  T& operator[](std::size_t i, std::size_t j) override { return array_[i, j]; }
+  const T& operator[](std::size_t i, std::size_t j) const override { return array_[i, j]; }
 
   static JaggedArrayMatrix sum(const JaggedArrayMatrix& lhs, const JaggedArrayMatrix& rhs) {
     auto tmp = lhs;
@@ -165,32 +87,12 @@ public:
     return tmp;
   }
 
-  std::size_t rows() const { return array_.rows(); }
-  std::size_t cols() const { return array_.cols(); }
+  std::size_t rows() const override { return array_.rows(); }
+  std::size_t cols() const override { return array_.cols(); }
 
-  bool is_square() const { return array_.rows() == array_.cols(); }
-  bool are_same_shaped(const JaggedArrayMatrix& rhs) const {
-    return (array_.rows() == rhs.rows() && array_.cols() == rhs.cols());
-  }
-
-  void dump(std::ostream& os = std::cout) {
-    auto rows = array_.rows();
-    auto cols = array_.cols();
-    for (std::size_t i : std::views::iota(0uz, rows)) {
-      for (std::size_t j : std::views::iota(0uz, cols)) {
-        if constexpr (std::is_floating_point_v<T>) {
-          std::print(os, "{:8.3f}", (*this)[i, j]);
-        } else if constexpr (std::is_integral_v<T>) {
-          std::print(os, "{:3}", (*this)[i, j]);
-        }
-      }
-      std::println(os);
-    }
-  }
-
-  JaggedArrayMatrix& transpose() & {
-    auto rows = array_.rows();
-    auto cols = array_.cols();
+  JaggedArrayMatrix& transpose() & override {
+    auto rows = this->rows();
+    auto cols = this->cols();
     JaggedArrayMatrix tmp(cols, rows, T{});
     for (std::size_t i : std::views::iota(0uz, rows)) {
       for (std::size_t j : std::views::iota(0uz, cols)) {
@@ -202,9 +104,9 @@ public:
     return *this;
   }
 
-  JaggedArrayMatrix& negate() & {
-    auto rows = array_.rows();
-    auto cols = array_.cols();
+  JaggedArrayMatrix& negate() & override {
+    auto rows = this->rows();
+    auto cols = this->cols();
     for (std::size_t i : std::views::iota(0uz, rows)) {
       for (std::size_t j : std::views::iota(0uz, cols)) {
         (*this)[i, j] = -(*this)[i, j];
@@ -214,34 +116,53 @@ public:
     return *this;
   }
 
-  JaggedArrayMatrix& swap_rows(size_t i, size_t j) & {
-    std::swap(array_[i], array_[j]);
+  JaggedArrayMatrix& swap_rows(std::size_t i, std::size_t j) & override {
+    if (i >= rows() || j >= rows()) {
+      throw std::out_of_range("JaggedArrayMatrix::swap_rows: row index out of range");
+    }
+    if (i != j) {
+      array_.swap_rows(i, j);
+    }
     return *this;
   }
 
-  std::optional<T> tr() const {
-    auto rows = array_.rows();
-    auto cols = array_.cols();
-    if (rows != cols) {
+  std::optional<T> tr() const override {
+    if (!this->is_square()) {
       return std::nullopt;
     }
 
+    auto rows = this->rows();
     T trace = T{0};
 
     for (std::size_t i : std::views::iota(0uz, rows)) {
-      trace += array_[i, i];
+      trace += (*this)[i, i];
     }
 
     return trace;
   }
 
-  std::optional<DecompositionResult<T>> lup_decompose() const {
-    auto rows = array_.rows();
-    auto cols = array_.cols();
-    if (rows != cols) {
+  std::optional<T> det() const override {
+    if (!this->is_square()) {
       return std::nullopt;
     }
 
+    if (!rows()) {
+      return T{1};
+    }
+
+    if constexpr (std::is_floating_point_v<T>) {
+      return det_lup();
+    } else if constexpr (std::is_integral_v<T>) {
+      return det_bareiss();
+    } else {
+      return std::nullopt;
+    }
+  }
+
+private:
+  T det_lup() const {
+    auto rows = this->rows();
+    auto cols = this->cols();
     std::size_t swaps = 0;
     JaggedArrayMatrix a = *this;
 
@@ -264,7 +185,7 @@ public:
 
       if (cmp::are_equal(
           p, T{0}, column_scale[k] * static_cast<T>(rows) * std::numeric_limits<T>::epsilon())) {
-        return DecompositionResult<T>{std::move(a), swaps, true};
+        return T{0};
       }
 
       if (k != k_prime) {
@@ -280,32 +201,33 @@ public:
       }
     }
 
-    return DecompositionResult<T>{std::move(a), swaps, false};
-  }
-
-  std::optional<DecompositionResult<T>> bareiss_decompose() const {
-    auto rows = array_.rows();
-    auto cols = array_.cols();
-    if (rows != cols) {
-      return std::nullopt;
+    T result = T{1};
+    for (std::size_t i : std::views::iota(0uz, rows)) {
+      result *= a[i, i];
     }
 
+    auto sign = (swaps % 2) ? T{-1} : T{1};
+    return sign * result;
+  }
+
+  T det_bareiss() const {
+    auto rows = this->rows();
     std::size_t swaps = 0;
     T pivot = T{1};
     JaggedArrayMatrix a = *this;
 
     if (rows < 2) {
-      return DecompositionResult<T>{std::move(a), swaps, false};
+      return a[0, 0];
     }
 
     for (std::size_t k : std::views::iota(0uz, rows - 1)) {
       std::size_t r{k};
-      while (r < rows && a[r, k] == 0) {
+      while (r < rows && a[r, k] == T{0}) {
         ++r;
       }
 
       if (r == rows) {
-        return DecompositionResult<T>{std::move(a), swaps, true};
+        return T{0};
       }
 
       if (r != k) {
@@ -322,67 +244,11 @@ public:
       pivot = a[k, k];
     }
 
-    return DecompositionResult<T>{std::move(a), swaps, false};
+    auto sign = (swaps % 2) ? T{-1} : T{1};
+    return sign * a[rows - 1, rows - 1];
   }
 
-  std::optional<T> det() const {
-    if (!is_square()) {
-      return std::nullopt;
-    }
-
-    if (!rows()) {
-      return T{1};
-    }
-
-    T det = T{1};
-
-    if constexpr (std::is_floating_point_v<T>) {
-      auto lup = lup_decompose();
-      if (!lup) {
-        return std::nullopt;
-      }
-
-      auto& [decomp, swaps, is_singular] = *lup;
-      if (is_singular) {
-        return T{0};
-      }
-
-      auto sign = (swaps % 2) ? T{-1} : T{1};
-      auto n = decomp.rows();
-      for (std::size_t i : std::views::iota(0uz, n)) {
-        det *= decomp[i, i];
-      }
-
-      return sign * det;
-    } else if constexpr (std::is_integral_v<T>) {
-      auto bareiss = bareiss_decompose();
-      if (!bareiss) {
-        return std::nullopt;
-      }
-
-      auto& [decomp, swaps, is_singular] = *bareiss;
-      if (is_singular) {
-        return T{0};
-      }
-
-      auto sign = (swaps % 2) ? T{-1} : T{1};
-      auto n = decomp.rows();
-
-      return sign * decomp[n - 1, n - 1];
-    }
-
-    return std::nullopt;
-  }
-
-private:
   array::JaggedArray<T> array_;
-};
-
-export template <typename T>
-struct DecompositionResult {
-  JaggedArrayMatrix<T> matrix;
-  std::size_t swaps;
-  bool is_singular;
 };
 
 }  // namespace matrices

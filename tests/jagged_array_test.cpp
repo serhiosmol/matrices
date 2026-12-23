@@ -70,7 +70,7 @@ TEST(JaggedArrayTest, InitializerListConstructor) {
   EXPECT_EQ(array.cols(), 3);
   for (std::size_t i : std::views::iota(0uz, array.rows())) {
     for (std::size_t j : std::views::iota(0uz, array.cols())) {
-      EXPECT_EQ(array[i][j], static_cast<int>(i * array.cols() + j + 1));
+      EXPECT_EQ((array[i, j]), static_cast<int>(i * array.cols() + j + 1));
     }
   }
 }

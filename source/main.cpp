@@ -49,6 +49,10 @@ int main() {
     return 1;
   }
 
-  std::println("{}", *d);
+  std::println();
+
+  matrix.dump();
+
+  std::println("Determinant: {}", *d);
   return 0;
 }
