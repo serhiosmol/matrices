@@ -19,6 +19,7 @@ target_sources(matrices
       source/imatrix.cppm
       source/array.cppm
       source/jagged_array.cppm
+      source/contiguous_array_matrix.cppm
       source/jagged_array_matrix.cppm
 )
 target_compile_features(matrices PUBLIC cxx_std_23)
